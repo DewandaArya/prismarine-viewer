@@ -8,8 +8,8 @@
     "test": "npm run test",
     "pretest": "npm run lint",
     "lint": "standard",
-    "prepare": "node viewer/prerender.js && webpack",
-    "fix": "standard --fix"
+    "fix": "standard --fix",
+    "build:assets": "node viewer/prerender.js && webpack"
   },
   "author": "PrismarineJS",
   "license": "MIT",
@@ -47,7 +47,6 @@
     "minecrafthawkeye": "^1.2.5",
     "mineflayer": "^4.0.0",
     "mineflayer-pathfinder": "^2.0.0",
-    "node-canvas-webgl": "PrismarineJS/node-canvas-webgl",
     "prismarine-schematic": "^1.2.0",
     "prismarine-viewer": "file:./",
     "process": "^0.11.10",
@@ -55,5 +54,12 @@
     "standard": "^17.1.0",
     "webpack": "^5.10.2",
     "webpack-cli": "^6.0.1"
-  }
+  },
+  "files": [
+    "index.js",
+    "lib/",
+    "viewer/",
+    "public/",
+    "README.md"
+  ]
 }

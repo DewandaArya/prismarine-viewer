@@ -17,9 +17,19 @@ Supports versions 1.8.8, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 
 
 ## Install
 
+For the upstream npm release:
+
 ```bash
 npm install prismarine-viewer
 ```
+
+For the portable build from this fork (includes prebuilt browser assets and does not run a Git-dependency build):
+
+```bash
+npm install https://github.com/DewandaArya/prismarine-viewer/releases/download/viewer-assets/prismarine-viewer.tgz
+```
+
+The portable package is published by GitHub Actions after the build and browser tests pass. It contains the generated `public/` assets, so installing it does not compile the native `gl` module. Use the release package URL above rather than installing this repository as a Git dependency.
 
 ## Example
 
@@ -110,6 +120,8 @@ Options:
 #### headless
 
 Render the bot view and stream it to a file or over TCP.
+
+This is an optional native-rendering feature. It is not required by the normal browser viewer. The headless renderer needs the separate `node-canvas-webgl` package and its native `gl` dependency, plus the operating-system libraries required by that native module. Install and validate those components separately on a host that supports them. If the renderer is unavailable, calling `headless` throws an error beginning with `SCREENSHOT FUNCTIONALITY NOT AVAILABLE`.
 
 ```js
 const { headless } = require('prismarine-viewer')

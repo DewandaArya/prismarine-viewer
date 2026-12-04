@@ -5,7 +5,12 @@ const Entity = require('./entity/Entity')
 const { getItemMesh, animateItem } = require('./entity/Item')
 const { dispose3 } = require('./dispose')
 
-const { createCanvas } = require('canvas')
+let createCanvas
+try {
+  ({ createCanvas } = require('canvas'))
+} catch {
+  // Canvas is optional; name tags are skipped when it is unavailable.
+}
 
 function getEntityMesh (entity, scene, version) {
   // A dropped item is its own item's model, and the stack only arrives after the spawn.
@@ -20,24 +25,27 @@ function getEntityMesh (entity, scene, version) {
       const e = new Entity('1.16.4', model, scene, textures)
 
       if (entity.username !== undefined) {
-        const canvas = createCanvas(500, 100)
+        const canvas = typeof document !== 'undefined'
+          ? Object.assign(document.createElement('canvas'), { width: 500, height: 100 })
+          : createCanvas?.(500, 100)
 
-        const ctx = canvas.getContext('2d')
-        ctx.font = '50pt Arial'
-        ctx.fillStyle = '#000000'
-        ctx.textAlign = 'left'
-        ctx.textBaseline = 'top'
+        if (canvas) {
+          const ctx = canvas.getContext('2d')
+          ctx.font = '50pt Arial'
+          ctx.fillStyle = '#000000'
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'top'
 
-        const txt = entity.username
-        ctx.fillText(txt, 100, 0)
+          ctx.fillText(entity.username, 100, 0)
 
-        const tex = new THREE.Texture(canvas)
-        tex.needsUpdate = true
-        const spriteMat = new THREE.SpriteMaterial({ map: tex })
-        const sprite = new THREE.Sprite(spriteMat)
-        sprite.position.y += entity.height + 0.6
+          const tex = new THREE.Texture(canvas)
+          tex.needsUpdate = true
+          const spriteMat = new THREE.SpriteMaterial({ map: tex })
+          const sprite = new THREE.Sprite(spriteMat)
+          sprite.position.y += entity.height + 0.6
 
-        e.mesh.add(sprite)
+          e.mesh.add(sprite)
+        }
       }
       const limbs = {}
       for (const name of ['leftArm', 'rightArm', 'leftLeg', 'rightLeg']) limbs[name] = e.mesh.getObjectByName(name)
