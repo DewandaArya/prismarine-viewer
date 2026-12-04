@@ -21,7 +21,7 @@ jobs:
     - name: Install canvas build dependencies
       run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
     - run: SKIP_PRISMARINE_VIEWER_ASSET_DOWNLOAD=1 npm install
-    - run: npm run build
+    - run: npm run build:assets
     - run: npm run lint
     - uses: actions/upload-artifact@v4
       with:
@@ -76,19 +76,21 @@ jobs:
         with:
           name: viewer-public
           path: public/
-      - name: Create compressed browser asset archive
-        run: tar -czf viewer-public.tar.gz -C . public
-      - name: Publish browser assets as a release download
+      - name: Package Prismarine Viewer with generated browser assets
+        run: |
+          npm pack --pack-destination .
+          mv prismarine-viewer-*.tgz prismarine-viewer.tgz
+      - name: Publish installable npm package as a release asset
         uses: softprops/action-gh-release@v2
         with:
           tag_name: viewer-assets
-          name: Prismarine Viewer browser assets
+          name: Prismarine Viewer portable package
           target_commitish: ${{ github.sha }}
           prerelease: true
           make_latest: false
           overwrite_files: true
           fail_on_unmatched_files: true
-          files: viewer-public.tar.gz
+          files: prismarine-viewer.tgz
 
   DeployPages:
     runs-on: ubuntu-latest
