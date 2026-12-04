@@ -7,8 +7,8 @@
     "jestTest": "jest --verbose --runInBand --forceExit",
     "test": "npm run test",
     "pretest": "npm run lint",
+    "build": "node viewer/prerender.js && webpack",
     "lint": "standard",
-    "prepare": "node viewer/prerender.js && webpack",
     "fix": "standard --fix"
   },
   "author": "PrismarineJS",
@@ -22,6 +22,7 @@
     ]
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.0.9",
     "@tweenjs/tween.js": "^23.1.1",
     "compression": "^1.7.4",
     "express": "^4.17.1",
@@ -38,7 +39,6 @@
   "devDependencies": {
     "assert": "^2.0.0",
     "buffer": "^6.0.3",
-    "canvas": "^3.1.0",
     "fs-extra": "^11.0.0",
     "jest": "^29.7.0",
     "jest-puppeteer": "^11.0.0",
@@ -47,7 +47,6 @@
     "minecrafthawkeye": "^1.2.5",
     "mineflayer": "^4.0.0",
     "mineflayer-pathfinder": "^2.0.0",
-    "node-canvas-webgl": "PrismarineJS/node-canvas-webgl",
     "prismarine-schematic": "^1.2.0",
     "prismarine-viewer": "file:./",
     "process": "^0.11.10",
