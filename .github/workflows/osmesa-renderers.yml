@@ -66,7 +66,7 @@ jobs:
             --prefix="$PREFIX" \
             --libdir=lib \
             --buildtype=release \
-            -Dosmesa=gallium \
+            -Dosmesa=true \
             -Dgallium-drivers="$DRIVERS" \
             -Dllvm="$LLVM" \
             -Dshared-llvm="$SHARED_LLVM" \
@@ -108,12 +108,12 @@ jobs:
             const int width = 64, height = 64;
             OSMesaContext context = OSMesaCreateContextExt(OSMESA_RGBA, 24, 8, 0, NULL);
             if (!context) {
-              fputs("OSMesaCreateContextExt failed\\n", stderr);
+              fputs("OSMesaCreateContextExt failed\n", stderr);
               return 1;
             }
             unsigned char *pixels = calloc((size_t)width * height, 4);
             if (!pixels || !OSMesaMakeCurrent(context, pixels, GL_UNSIGNED_BYTE, width, height)) {
-              fputs("OSMesaMakeCurrent failed\\n", stderr);
+              fputs("OSMesaMakeCurrent failed\n", stderr);
               return 2;
             }
             glViewport(0, 0, width, height);
@@ -122,12 +122,12 @@ jobs:
             glFinish();
             const GLubyte *renderer = glGetString(GL_RENDERER);
             if (!renderer) {
-              fputs("GL_RENDERER unavailable\\n", stderr);
+              fputs("GL_RENDERER unavailable\n", stderr);
               return 3;
             }
-            printf("OSMESA_RENDERER=%s\\n", renderer);
+            printf("OSMESA_RENDERER=%s\n", renderer);
             if (strstr((const char *)renderer, getenv("DRIVER")) == NULL) {
-              fprintf(stderr, "Expected renderer to contain %s\\n", getenv("DRIVER"));
+              fprintf(stderr, "Expected renderer to contain %s\n", getenv("DRIVER"));
               return 4;
             }
             OSMesaDestroyContext(context);
