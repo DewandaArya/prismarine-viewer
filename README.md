@@ -111,6 +111,8 @@ Options:
 
 Render the bot view and stream it to a file or over TCP.
 
+This is an optional native-rendering feature. It is not required by the normal browser viewer. The headless renderer needs the separate `node-canvas-webgl` package and its native `gl` dependency, plus the operating-system libraries required by that native module. Install and validate those components separately on a host that supports them. If the renderer is unavailable, calling `headless` throws an error beginning with `SCREENSHOT FUNCTIONALITY NOT AVAILABLE`.
+
 ```js
 const { headless } = require('prismarine-viewer')
 ```
