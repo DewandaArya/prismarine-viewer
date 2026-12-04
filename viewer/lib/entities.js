@@ -5,7 +5,10 @@ const Entity = require('./entity/Entity')
 const { getItemMesh, animateItem } = require('./entity/Item')
 const { dispose3 } = require('./dispose')
 
-const { createCanvas } = require('canvas')
+let createCanvas
+try {
+  ({ createCanvas } = require('canvas'))
+} catch {}
 
 function getEntityMesh (entity, scene, version) {
   // A dropped item is its own item's model, and the stack only arrives after the spawn.
@@ -20,7 +23,11 @@ function getEntityMesh (entity, scene, version) {
       const e = new Entity('1.16.4', model, scene, textures)
 
       if (entity.username !== undefined) {
-        const canvas = createCanvas(500, 100)
+        const canvas = typeof document !== 'undefined'
+          ? Object.assign(document.createElement('canvas'), { width: 500, height: 100 })
+          : createCanvas?.(500, 100)
+
+        if (canvas) {
 
         const ctx = canvas.getContext('2d')
         ctx.font = '50pt Arial'
@@ -38,6 +45,7 @@ function getEntityMesh (entity, scene, version) {
         sprite.position.y += entity.height + 0.6
 
         e.mesh.add(sprite)
+        }
       }
       const limbs = {}
       for (const name of ['leftArm', 'rightArm', 'leftLeg', 'rightLeg']) limbs[name] = e.mesh.getObjectByName(name)
