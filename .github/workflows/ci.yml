@@ -19,7 +19,7 @@ jobs:
       with:
         node-version: 24.x
     - name: Install canvas build dependencies
-      run: sudo apt-get update && sudo apt-get install -y libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
+      run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
     - run: npm install
     - run: npm run build
     - run: npm run lint
@@ -56,7 +56,7 @@ jobs:
     # Native canvas is used only to generate static browser assets in CI.
     # node-canvas-webgl/headless-gl is deliberately not installed.
     - name: Install browser test libraries
-      run: sudo apt-get update && sudo apt-get install -y libxi-dev libxext-dev libgl1-mesa-dev libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
+      run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libxi-dev libxext-dev libgl1-mesa-dev libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
     - run: npm install
     - run: npm run jestTest -- -t ${{ matrix.mcVersion }}
     - uses: actions/upload-artifact@v4
