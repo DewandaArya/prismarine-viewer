@@ -9,7 +9,8 @@
     "pretest": "npm run lint",
     "build": "node viewer/prerender.js && webpack",
     "lint": "standard",
-    "fix": "standard --fix"
+    "fix": "standard --fix",
+    "postinstall": "node scripts/download-assets.js"
   },
   "author": "PrismarineJS",
   "license": "MIT",
@@ -33,7 +34,8 @@
     "socket.io-client": "^4.0.0",
     "three": "0.128.0",
     "three.meshline": "^1.3.0",
-    "vec3": "^0.1.7"
+    "vec3": "^0.1.7",
+    "tar": "^7.4.3"
   },
   "devDependencies": {
     "assert": "^2.0.0",
