@@ -57,6 +57,10 @@ jobs:
           if [ "$DRIVER" = "llvmpipe" ]; then
             DRIVERS="llvmpipe,softpipe"
           fi
+          SHARED_LLVM=disabled
+          if [ "$LLVM" = "enabled" ]; then
+            SHARED_LLVM=enabled
+          fi
 
           meson setup build mesa-25.0.7 \
             --prefix="$PREFIX" \
@@ -65,7 +69,7 @@ jobs:
             -Dosmesa=gallium \
             -Dgallium-drivers="$DRIVERS" \
             -Dllvm="$LLVM" \
-            -Dshared-llvm=enabled \
+            -Dshared-llvm="$SHARED_LLVM" \
             -Ddri-drivers=[] \
             -Dvulkan-drivers=[] \
             -Dplatforms=[] \
@@ -91,7 +95,7 @@ jobs:
           DRIVER: ${{ matrix.driver }}
         run: |
           set -euxo pipefail
-          OSMESA_LIB="$(find install/lib -name 'libOSMesa.so' -o -name 'libOSMesa.so.*' | head -n 1)"
+          OSMESA_LIB="$(find install/lib \( -name 'libOSMesa.so' -o -name 'libOSMesa.so.*' \) -print -quit)"
           test -n "$OSMESA_LIB"
           cat > smoke.c <<'EOF'
           #include <GL/osmesa.h>
@@ -147,7 +151,7 @@ jobs:
           BUNDLE="osmesa-${DRIVER}-x86_64"
           mkdir -p "$BUNDLE/lib"
           cp -a install/lib/. "$BUNDLE/lib/"
-          OSMESA_LIB="$(find install/lib -name 'libOSMesa.so' -o -name 'libOSMesa.so.*' | head -n 1)"
+          OSMESA_LIB="$(find install/lib \( -name 'libOSMesa.so' -o -name 'libOSMesa.so.*' \) -print -quit)"
           export LD_LIBRARY_PATH="$PWD/install/lib:$PWD/install/lib/gallium:$PWD/install/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
           lddtree -l "$OSMESA_LIB" | while IFS= read -r dependency; do
             case "$dependency" in
