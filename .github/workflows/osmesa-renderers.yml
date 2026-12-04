@@ -1,0 +1,193 @@
+name: OSMesa CPU renderers
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - experiment/osmesa-cpu-renderers
+    paths:
+      - .github/workflows/osmesa-renderers.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.driver }} OSMesa
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - driver: softpipe
+            llvm: disabled
+          - driver: llvmpipe
+            llvm: enabled
+
+    steps:
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl build-essential meson ninja-build pkg-config \
+            python3 python3-mako python3-ply bison flex pax-utils \
+            libdrm-dev libexpat1-dev libelf-dev libzstd-dev zlib1g-dev \
+            ${{ matrix.llvm == 'enabled' && 'llvm-19-dev' || '' }}
+
+      - name: Download Mesa
+        shell: bash
+        run: |
+          curl --fail --location --retry 3 \
+            https://archive.mesa3d.org/mesa-25.0.7.tar.xz \
+            --output mesa.tar.xz
+          tar -xf mesa.tar.xz
+
+      - name: Configure and build OSMesa
+        shell: bash
+        env:
+          DRIVER: ${{ matrix.driver }}
+          LLVM: ${{ matrix.llvm }}
+        run: |
+          set -euxo pipefail
+          PREFIX="$PWD/install"
+          DRIVERS="$DRIVER"
+          if [ "$DRIVER" = "llvmpipe" ]; then
+            DRIVERS="llvmpipe,softpipe"
+          fi
+
+          meson setup build mesa-25.0.7 \
+            --prefix="$PREFIX" \
+            --libdir=lib \
+            --buildtype=release \
+            -Dosmesa=gallium \
+            -Dgallium-drivers="$DRIVERS" \
+            -Dllvm="$LLVM" \
+            -Dshared-llvm=enabled \
+            -Ddri-drivers=[] \
+            -Dvulkan-drivers=[] \
+            -Dplatforms=[] \
+            -Dglx=disabled \
+            -Degl=disabled \
+            -Dgbm=disabled \
+            -Dopengl=true \
+            -Dgles1=disabled \
+            -Dgles2=disabled \
+            -Dgallium-vdpau=disabled \
+            -Dgallium-va=disabled \
+            -Dgallium-xa=disabled \
+            -Dgallium-nine=false \
+            -Dgallium-rusticl=false \
+            -Dbuild-tests=false
+
+          ninja -C build
+          ninja -C build install
+
+      - name: Smoke-test OSMesa framebuffer
+        shell: bash
+        env:
+          DRIVER: ${{ matrix.driver }}
+        run: |
+          set -euxo pipefail
+          OSMESA_LIB="$(find install/lib -name 'libOSMesa.so' -o -name 'libOSMesa.so.*' | head -n 1)"
+          test -n "$OSMESA_LIB"
+          cat > smoke.c <<'EOF'
+          #include <GL/osmesa.h>
+          #include <GL/gl.h>
+          #include <stdio.h>
+          #include <stdlib.h>
+          #include <string.h>
+
+          int main(void) {
+            const int width = 64, height = 64;
+            OSMesaContext context = OSMesaCreateContextExt(OSMESA_RGBA, 24, 8, 0, NULL);
+            if (!context) {
+              fputs("OSMesaCreateContextExt failed\\n", stderr);
+              return 1;
+            }
+            unsigned char *pixels = calloc((size_t)width * height, 4);
+            if (!pixels || !OSMesaMakeCurrent(context, pixels, GL_UNSIGNED_BYTE, width, height)) {
+              fputs("OSMesaMakeCurrent failed\\n", stderr);
+              return 2;
+            }
+            glViewport(0, 0, width, height);
+            glClearColor(0.1f, 0.4f, 0.8f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glFinish();
+            const GLubyte *renderer = glGetString(GL_RENDERER);
+            if (!renderer) {
+              fputs("GL_RENDERER unavailable\\n", stderr);
+              return 3;
+            }
+            printf("OSMESA_RENDERER=%s\\n", renderer);
+            if (strstr((const char *)renderer, getenv("DRIVER")) == NULL) {
+              fprintf(stderr, "Expected renderer to contain %s\\n", getenv("DRIVER"));
+              return 4;
+            }
+            OSMesaDestroyContext(context);
+            free(pixels);
+            return 0;
+          }
+          EOF
+
+          cc smoke.c -Iinstall/include -L"$(dirname "$OSMESA_LIB")" -lOSMesa -o smoke
+          export GALLIUM_DRIVER="$DRIVER"
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export LD_LIBRARY_PATH="$PWD/install/lib:$PWD/install/lib/gallium:$PWD/install/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+          ./smoke
+
+      - name: Assemble project-local runtime bundle
+        shell: bash
+        env:
+          DRIVER: ${{ matrix.driver }}
+        run: |
+          set -euxo pipefail
+          BUNDLE="osmesa-${DRIVER}-x86_64"
+          mkdir -p "$BUNDLE/lib"
+          cp -a install/lib/. "$BUNDLE/lib/"
+          OSMESA_LIB="$(find install/lib -name 'libOSMesa.so' -o -name 'libOSMesa.so.*' | head -n 1)"
+          export LD_LIBRARY_PATH="$PWD/install/lib:$PWD/install/lib/gallium:$PWD/install/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+          lddtree -l "$OSMESA_LIB" | while IFS= read -r dependency; do
+            case "$dependency" in
+              /lib/*|/usr/lib/*)
+                name="$(basename "$dependency")"
+                case "$name" in
+                  libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|libresolv.so.*|libutil.so.*|ld-linux*.so.*) ;;
+                  *) cp -L "$dependency" "$BUNDLE/lib/$name" ;;
+                esac
+                ;;
+            esac
+          done
+          cat > "$BUNDLE/README.txt" <<EOF
+          OSMesa CPU renderer bundle
+          Mesa version: 25.0.7
+          Driver: ${DRIVER}
+          Architecture: x86_64
+          Target baseline: Debian 13 (trixie)
+
+          This bundle provides native OSMesa/OpenGL off-screen rendering into RAM.
+          It does not provide WebGL or automatically integrate with Three.js or
+          Prismarine Viewer's node-canvas-webgl adapter.
+
+          Extract this directory and set:
+            export LD_LIBRARY_PATH="$PWD/$BUNDLE/lib:\$LD_LIBRARY_PATH"
+            export GALLIUM_DRIVER=${DRIVER}
+            export LIBGL_ALWAYS_SOFTWARE=1
+
+          The host must provide a compatible glibc. The glibc runtime itself is
+          intentionally not bundled.
+          EOF
+          tar -czf "$BUNDLE.tar.gz" "$BUNDLE"
+          sha256sum "$BUNDLE.tar.gz" > "$BUNDLE.tar.gz.sha256"
+
+      - name: Upload renderer bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: osmesa-${{ matrix.driver }}-debian13-x86_64
+          path: |
+            osmesa-${{ matrix.driver }}-x86_64.tar.gz
+            osmesa-${{ matrix.driver }}-x86_64.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
