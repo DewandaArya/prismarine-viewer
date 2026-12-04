@@ -1,5 +1,5 @@
 const fs = require('fs')
-const { Canvas, Image } = require('canvas')
+const { createCanvas, Image } = require('@napi-rs/canvas')
 const path = require('path')
 
 function nextPowerOfTwo (n) {
@@ -47,18 +47,13 @@ function readAnimation (basePath, name, img) {
 }
 
 // Tiles keep their native resolution (some are 32x32 since 26.1), so nothing
-// here assumes a single atlas-wide tile size. Each entry carries its own
-// u/v/su/sv extents, and an animated entry additionally carries its frame
-// count, frame time and per-frame UV step, since that step now varies per
-// texture rather than being uniform across the atlas.
+// here assumes a single atlas-wide tile size. Each entry carries its own u/v/su/sv extents,
+// and an animated entry additionally carries its frame count, frame time and per-frame UV step.
 function makeTextureAtlas (mcAssets) {
   const blocksTexturePath = path.join(mcAssets.directory, '/blocks')
   const textureFiles = fs.readdirSync(blocksTexturePath).filter(file => file.endsWith('.png'))
   textureFiles.unshift('missing_texture.png')
 
-  // An animated texture reserves a vertical run of frames; a plain one that is
-  // taller than wide contributes only its first frame, as model UV space maps
-  // to a single frame either way.
   const tiles = textureFiles.map(file => {
     const img = loadImage(blocksTexturePath, file)
     const animation = readAnimation(blocksTexturePath, file, img)
@@ -67,7 +62,6 @@ function makeTextureAtlas (mcAssets) {
     return { name: file.split('.')[0], img, animation, frames, frameHeight, w: img.width, h: frameHeight * frames.length }
   })
 
-  // shelf-pack: sort by height, lay out rows, then round the atlas up to a power of two
   const totalArea = tiles.reduce((a, t) => a + t.w * t.h, 0)
   const maxWidth = Math.max(...tiles.map(t => t.w))
   const width = nextPowerOfTwo(Math.max(maxWidth, Math.ceil(Math.sqrt(totalArea))))
@@ -91,7 +85,7 @@ function makeTextureAtlas (mcAssets) {
   }
   const height = nextPowerOfTwo(packedHeight)
 
-  const canvas = new Canvas(width, height, 'png')
+  const canvas = createCanvas(width, height)
   const g = canvas.getContext('2d')
 
   const texturesIndex = {}
@@ -110,7 +104,7 @@ function makeTextureAtlas (mcAssets) {
     })
   }
 
-  return { image: canvas.toBuffer(), canvas, json: { width, height, textures: texturesIndex } }
+  return { image: canvas.toBuffer('image/png'), canvas, json: { width, height, textures: texturesIndex } }
 }
 
 module.exports = {
