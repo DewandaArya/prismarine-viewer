@@ -8,7 +8,9 @@ const { dispose3 } = require('./dispose')
 let createCanvas
 try {
   ({ createCanvas } = require('canvas'))
-} catch {}
+} catch {
+  // Canvas is optional; name tags are skipped when it is unavailable.
+}
 
 function getEntityMesh (entity, scene, version) {
   // A dropped item is its own item's model, and the stack only arrives after the spawn.
@@ -28,23 +30,21 @@ function getEntityMesh (entity, scene, version) {
           : createCanvas?.(500, 100)
 
         if (canvas) {
+          const ctx = canvas.getContext('2d')
+          ctx.font = '50pt Arial'
+          ctx.fillStyle = '#000000'
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'top'
 
-        const ctx = canvas.getContext('2d')
-        ctx.font = '50pt Arial'
-        ctx.fillStyle = '#000000'
-        ctx.textAlign = 'left'
-        ctx.textBaseline = 'top'
+          ctx.fillText(entity.username, 100, 0)
 
-        const txt = entity.username
-        ctx.fillText(txt, 100, 0)
+          const tex = new THREE.Texture(canvas)
+          tex.needsUpdate = true
+          const spriteMat = new THREE.SpriteMaterial({ map: tex })
+          const sprite = new THREE.Sprite(spriteMat)
+          sprite.position.y += entity.height + 0.6
 
-        const tex = new THREE.Texture(canvas)
-        tex.needsUpdate = true
-        const spriteMat = new THREE.SpriteMaterial({ map: tex })
-        const sprite = new THREE.Sprite(spriteMat)
-        sprite.position.y += entity.height + 0.6
-
-        e.mesh.add(sprite)
+          e.mesh.add(sprite)
         }
       }
       const limbs = {}
