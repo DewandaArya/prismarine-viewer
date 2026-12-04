@@ -17,9 +17,19 @@ Supports versions 1.8.8, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 
 
 ## Install
 
+For the upstream npm release:
+
 ```bash
 npm install prismarine-viewer
 ```
+
+For the portable build from this fork (includes prebuilt browser assets and does not run a Git-dependency build):
+
+```bash
+npm install https://github.com/DewandaArya/prismarine-viewer/releases/download/viewer-assets/prismarine-viewer.tgz
+```
+
+The portable package is published by GitHub Actions after the build and browser tests pass. It contains the generated `public/` assets, so installing it does not compile the native `gl` module. Use the release package URL above rather than installing this repository as a Git dependency.
 
 ## Example
 
