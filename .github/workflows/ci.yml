@@ -20,7 +20,7 @@ jobs:
         node-version: 24.x
     - name: Install canvas build dependencies
       run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
-    - run: npm install
+    - run: SKIP_PRISMARINE_VIEWER_ASSET_DOWNLOAD=1 npm install
     - run: npm run build
     - run: npm run lint
     - uses: actions/upload-artifact@v4
@@ -57,7 +57,7 @@ jobs:
     # node-canvas-webgl/headless-gl is deliberately not installed.
     - name: Install browser test libraries
       run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libxi-dev libxext-dev libgl1-mesa-dev libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
-    - run: npm install
+    - run: SKIP_PRISMARINE_VIEWER_ASSET_DOWNLOAD=1 npm install
     - run: npm run jestTest -- -t ${{ matrix.mcVersion }}
     - uses: actions/upload-artifact@v4
       with:
@@ -71,20 +71,24 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Download generated viewer assets
+      - name: Download generated browser assets
         uses: actions/download-artifact@v4
         with:
           name: viewer-public
           path: public/
-      - name: Commit generated assets for Git dependency installs
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f public/
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: publish prebuilt viewer assets [skip ci]"
-            git push
-          fi
+      - name: Create compressed browser asset archive
+        run: tar -czf viewer-public.tar.gz -C . public
+      - name: Publish browser assets as a release download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: viewer-assets
+          name: Prismarine Viewer browser assets
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: viewer-public.tar.gz
 
   DeployPages:
     runs-on: ubuntu-latest
