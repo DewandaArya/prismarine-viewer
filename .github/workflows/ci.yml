@@ -85,8 +85,39 @@ jobs:
           tar -tzf prismarine-viewer.tgz | grep -Fqx 'package/public/worker.js'
           tar -tzf prismarine-viewer.tgz | grep -Fqx 'package/public/index.js'
           ls -lh prismarine-viewer.tgz
+      - name: Smoke-test the packed package in a clean consumer project
+        run: |
+          mkdir -p /tmp/prismarine-viewer-consumer
+          cd /tmp/prismarine-viewer-consumer
+          npm init -y
+          npm install --no-audit --no-fund --ignore-scripts "$GITHUB_WORKSPACE/prismarine-viewer.tgz"
+          node <<'NODE'
+          const assert = require('node:assert/strict')
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const entry = require.resolve('prismarine-viewer')
+          const root = path.dirname(entry)
+          const viewer = require('prismarine-viewer')
+          for (const file of ['index.js', 'worker.js', 'worldBounds.json']) {
+            assert.ok(fs.existsSync(path.join(root, 'public', file)), 'Missing public/' + file)
+          }
+          assert.ok(fs.existsSync(path.join(root, 'public', 'textures')), 'Missing public/textures')
+          assert.ok(fs.existsSync(path.join(root, 'public', 'blocksStates')), 'Missing public/blocksStates')
+          assert.equal(typeof viewer.mineflayer, 'function')
+          assert.equal(typeof viewer.standalone, 'function')
+          assert.equal(typeof viewer.headless, 'function')
+          assert.throws(
+            () => viewer.headless({}, {}),
+            /SCREENSHOT FUNCTIONALITY NOT AVAILABLE/
+          )
+          assert.throws(
+            () => require.resolve('gl'),
+            error => error && error.code === 'MODULE_NOT_FOUND'
+          )
+          console.log('Portable package smoke test passed: browser viewer loads; gl is absent; headless fallback is clear.')
+          NODE
       - name: Publish package as a GitHub Release asset
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: viewer-assets
           name: Prismarine Viewer portable package
