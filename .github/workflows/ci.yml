@@ -20,7 +20,7 @@ jobs:
         node-version: 24.x
     - name: Install canvas build dependencies
       run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
-    - run: SKIP_PRISMARINE_VIEWER_ASSET_DOWNLOAD=1 npm install
+    - run: npm install
     - run: npm run build:assets
     - run: npm run lint
     - uses: actions/upload-artifact@v4
@@ -57,7 +57,7 @@ jobs:
     # node-canvas-webgl/headless-gl is deliberately not installed.
     - name: Install browser test libraries
       run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libxi-dev libxext-dev libgl1-mesa-dev libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
-    - run: SKIP_PRISMARINE_VIEWER_ASSET_DOWNLOAD=1 npm install
+    - run: npm install
     - run: npm run jestTest -- -t ${{ matrix.mcVersion }}
     - uses: actions/upload-artifact@v4
       with:
@@ -80,6 +80,153 @@ jobs:
         run: |
           npm pack --pack-destination .
           mv prismarine-viewer-*.tgz prismarine-viewer.tgz
+          tar -tzf prismarine-viewer.tgz | grep -q '^package/public/worker.js      - name: Publish installable npm package as a release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: viewer-assets
+          name: Prismarine Viewer portable package
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: prismarine-viewer.tgz
+
+  DeployPages:
+    runs-on: ubuntu-latest
+    needs: build
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    steps:
+      - name: Checkout 🛎️
+        uses: actions/checkout@v2.3.1 # If you're using actions/checkout@v2 you must set persist-credentials to false in most cases for the deployment to work correctly.
+        with:
+          ref: 'gh-pages'
+          persist-credentials: false
+      - name: Download build
+        uses: actions/download-artifact@v4.1.7
+        with:
+          path: .
+          pattern: test_picture-*
+          merge-multiple: true
+      - name: Create commits
+        run: |
+          git config user.name 'rom1504bot'
+          git config user.email 'rom1504bot@users.noreply.github.com'
+          git add --all
+          git commit --amend -m "Update gh-pages"
+      - name: Deploy 🚀
+        uses: ad-m/github-push-action@master
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          branch: gh-pages
+          force: true
+
+  # Stable branch-protection check; every required matrix job must pass.
+  ci:
+    name: ci
+    if: ${{ always() }}
+    needs: ["Lint", "build"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require all mandatory jobs to succeed
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          EXPECTED_JOBS: '["Lint", "build"]'
+          MATRIX_OUTPUTS: '[]'
+        shell: python
+        run: |
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          expected = json.loads(os.environ["EXPECTED_JOBS"])
+          if not expected or set(needs) != set(expected):
+              sys.exit("Missing or unexpected required jobs")
+          failed = {name: job.get("result") for name, job in needs.items()
+                    if job.get("result") != "success"}
+          if failed:
+              sys.exit("Required jobs did not succeed: " + json.dumps(failed))
+          for job, output, field in json.loads(os.environ["MATRIX_OUTPUTS"]):
+              matrix = json.loads(needs[job]["outputs"][output])
+              entries = matrix[field] if field else matrix
+              if not isinstance(entries, list) or not entries:
+                  sys.exit("Empty or invalid required matrix: " + job)
+          print("All required jobs succeeded")
+
+          tar -tzf prismarine-viewer.tgz | grep -q '^package/public/index.js      - name: Publish installable npm package as a release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: viewer-assets
+          name: Prismarine Viewer portable package
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: prismarine-viewer.tgz
+
+  DeployPages:
+    runs-on: ubuntu-latest
+    needs: build
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    steps:
+      - name: Checkout 🛎️
+        uses: actions/checkout@v2.3.1 # If you're using actions/checkout@v2 you must set persist-credentials to false in most cases for the deployment to work correctly.
+        with:
+          ref: 'gh-pages'
+          persist-credentials: false
+      - name: Download build
+        uses: actions/download-artifact@v4.1.7
+        with:
+          path: .
+          pattern: test_picture-*
+          merge-multiple: true
+      - name: Create commits
+        run: |
+          git config user.name 'rom1504bot'
+          git config user.email 'rom1504bot@users.noreply.github.com'
+          git add --all
+          git commit --amend -m "Update gh-pages"
+      - name: Deploy 🚀
+        uses: ad-m/github-push-action@master
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          branch: gh-pages
+          force: true
+
+  # Stable branch-protection check; every required matrix job must pass.
+  ci:
+    name: ci
+    if: ${{ always() }}
+    needs: ["Lint", "build"]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require all mandatory jobs to succeed
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          EXPECTED_JOBS: '["Lint", "build"]'
+          MATRIX_OUTPUTS: '[]'
+        shell: python
+        run: |
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          expected = json.loads(os.environ["EXPECTED_JOBS"])
+          if not expected or set(needs) != set(expected):
+              sys.exit("Missing or unexpected required jobs")
+          failed = {name: job.get("result") for name, job in needs.items()
+                    if job.get("result") != "success"}
+          if failed:
+              sys.exit("Required jobs did not succeed: " + json.dumps(failed))
+          for job, output, field in json.loads(os.environ["MATRIX_OUTPUTS"]):
+              matrix = json.loads(needs[job]["outputs"][output])
+              entries = matrix[field] if field else matrix
+              if not isinstance(entries, list) or not entries:
+                  sys.exit("Empty or invalid required matrix: " + job)
+          print("All required jobs succeeded")
+
+          ls -lh prismarine-viewer.tgz
       - name: Publish installable npm package as a release asset
         uses: softprops/action-gh-release@v2
         with:
