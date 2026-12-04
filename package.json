@@ -7,10 +7,9 @@
     "jestTest": "jest --verbose --runInBand --forceExit",
     "test": "npm run test",
     "pretest": "npm run lint",
-    "build": "node viewer/prerender.js && webpack",
     "lint": "standard",
     "fix": "standard --fix",
-    "postinstall": "node scripts/download-assets.js"
+    "build:assets": "node viewer/prerender.js && webpack"
   },
   "author": "PrismarineJS",
   "license": "MIT",
@@ -34,8 +33,7 @@
     "socket.io-client": "^4.0.0",
     "three": "0.128.0",
     "three.meshline": "^1.3.0",
-    "vec3": "^0.1.7",
-    "tar": "^7.4.3"
+    "vec3": "^0.1.7"
   },
   "devDependencies": {
     "assert": "^2.0.0",
@@ -56,5 +54,12 @@
     "standard": "^17.1.0",
     "webpack": "^5.10.2",
     "webpack-cli": "^6.0.1"
-  }
+  },
+  "files": [
+    "index.js",
+    "lib/",
+    "viewer/",
+    "public/",
+    "README.md"
+  ]
 }
