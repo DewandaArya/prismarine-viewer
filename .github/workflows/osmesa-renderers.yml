@@ -70,7 +70,6 @@ jobs:
             -Dgallium-drivers="$DRIVERS" \
             -Dllvm="$LLVM" \
             -Dshared-llvm="$SHARED_LLVM" \
-            -Ddri-drivers=[] \
             -Dvulkan-drivers=[] \
             -Dplatforms=[] \
             -Dglx=disabled \
