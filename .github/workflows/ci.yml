@@ -2,71 +2,73 @@ name: CI
 
 on:
   push:
-    branches: [ master, 'portability/**' ]
-    paths-ignore:
-      - 'public/**'
+    branches: [master, 'portability/**']
   pull_request:
   workflow_dispatch:
 
 jobs:
   Lint:
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v2
-    - name: Use Node.js 24.x
-      uses: actions/setup-node@v1.4.4
-      with:
-        node-version: 24.x
-    - name: Install canvas build dependencies
-      run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
-    - run: npm install
-    - run: npm run build:assets
-    - run: npm run lint
-    - uses: actions/upload-artifact@v4
-      with:
-        name: viewer-public
-        path: public/
-        if-no-files-found: error
+      - uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install canvas build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
+      - name: Install project dependencies
+        run: npm install
+      - name: Build browser assets
+        run: npm run build:assets
+      - name: Lint
+        run: npm run lint
+      - name: Upload generated browser assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: viewer-public
+          path: public/
+          if-no-files-found: error
+
   build:
     needs: Lint
     runs-on: ubuntu-latest
-
     strategy:
       matrix:
         mcVersion: ['1.8.8', '1.9.4', '1.10.2', '1.11.2', '1.12.2', '1.13.2', '1.14.4', '1.15.2', '1.16.1', '1.16.4', '1.17.1', '1.18.1', '1.19', '1.20.1', '1.21.1', '1.21.4', '26.1']
       fail-fast: false
-
     steps:
-    - uses: actions/checkout@v2
-    - name: Download prebuilt browser assets
-      uses: actions/download-artifact@v4
-      with:
-        name: viewer-public
-        path: public/
-    - name: Use Node.js 24.x
-      uses: actions/setup-node@v1
-      with:
-        node-version: 24.x
-    - name: Setup Java JDK
-      uses: actions/setup-java@v1
-      with:
-        java-version: 25
-        java-package: jre
-    # Native canvas is used only to generate static browser assets in CI.
-    # node-canvas-webgl/headless-gl is deliberately not installed.
-    - name: Install browser test libraries
-      run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libxi-dev libxext-dev libgl1-mesa-dev libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
-    - run: npm install
-    - run: npm run jestTest -- -t ${{ matrix.mcVersion }}
-    - uses: actions/upload-artifact@v4
-      with:
-        name: test_picture-${{ matrix.mcVersion }}
-        path: test/test_*.png
+      - uses: actions/checkout@v4
+      - name: Download generated browser assets
+        uses: actions/download-artifact@v4
+        with:
+          name: viewer-public
+          path: public/
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Install browser test libraries
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libxi-dev libxext-dev libgl1-mesa-dev libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev
+      - name: Install project dependencies
+        run: npm install
+      - name: Run browser test for Minecraft ${{ matrix.mcVersion }}
+        run: npm run jestTest -- -t "${{ matrix.mcVersion }}"
+      - name: Upload test screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: test_picture-${{ matrix.mcVersion }}
+          path: test/test_*.png
+
   PublishViewerAssets:
-    runs-on: ubuntu-latest
     needs: [Lint, build]
     if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
@@ -76,158 +78,14 @@ jobs:
         with:
           name: viewer-public
           path: public/
-      - name: Package Prismarine Viewer with generated browser assets
+      - name: Pack complete installable npm package
         run: |
           npm pack --pack-destination .
           mv prismarine-viewer-*.tgz prismarine-viewer.tgz
-          tar -tzf prismarine-viewer.tgz | grep -q '^package/public/worker.js      - name: Publish installable npm package as a release asset
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: viewer-assets
-          name: Prismarine Viewer portable package
-          target_commitish: ${{ github.sha }}
-          prerelease: true
-          make_latest: false
-          overwrite_files: true
-          fail_on_unmatched_files: true
-          files: prismarine-viewer.tgz
-
-  DeployPages:
-    runs-on: ubuntu-latest
-    needs: build
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
-    steps:
-      - name: Checkout 🛎️
-        uses: actions/checkout@v2.3.1 # If you're using actions/checkout@v2 you must set persist-credentials to false in most cases for the deployment to work correctly.
-        with:
-          ref: 'gh-pages'
-          persist-credentials: false
-      - name: Download build
-        uses: actions/download-artifact@v4.1.7
-        with:
-          path: .
-          pattern: test_picture-*
-          merge-multiple: true
-      - name: Create commits
-        run: |
-          git config user.name 'rom1504bot'
-          git config user.email 'rom1504bot@users.noreply.github.com'
-          git add --all
-          git commit --amend -m "Update gh-pages"
-      - name: Deploy 🚀
-        uses: ad-m/github-push-action@master
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          branch: gh-pages
-          force: true
-
-  # Stable branch-protection check; every required matrix job must pass.
-  ci:
-    name: ci
-    if: ${{ always() }}
-    needs: ["Lint", "build"]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: Require all mandatory jobs to succeed
-        env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
-          EXPECTED_JOBS: '["Lint", "build"]'
-          MATRIX_OUTPUTS: '[]'
-        shell: python
-        run: |
-          import json, os, sys
-          needs = json.loads(os.environ["NEEDS_JSON"])
-          expected = json.loads(os.environ["EXPECTED_JOBS"])
-          if not expected or set(needs) != set(expected):
-              sys.exit("Missing or unexpected required jobs")
-          failed = {name: job.get("result") for name, job in needs.items()
-                    if job.get("result") != "success"}
-          if failed:
-              sys.exit("Required jobs did not succeed: " + json.dumps(failed))
-          for job, output, field in json.loads(os.environ["MATRIX_OUTPUTS"]):
-              matrix = json.loads(needs[job]["outputs"][output])
-              entries = matrix[field] if field else matrix
-              if not isinstance(entries, list) or not entries:
-                  sys.exit("Empty or invalid required matrix: " + job)
-          print("All required jobs succeeded")
-
-          tar -tzf prismarine-viewer.tgz | grep -q '^package/public/index.js      - name: Publish installable npm package as a release asset
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: viewer-assets
-          name: Prismarine Viewer portable package
-          target_commitish: ${{ github.sha }}
-          prerelease: true
-          make_latest: false
-          overwrite_files: true
-          fail_on_unmatched_files: true
-          files: prismarine-viewer.tgz
-
-  DeployPages:
-    runs-on: ubuntu-latest
-    needs: build
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
-    steps:
-      - name: Checkout 🛎️
-        uses: actions/checkout@v2.3.1 # If you're using actions/checkout@v2 you must set persist-credentials to false in most cases for the deployment to work correctly.
-        with:
-          ref: 'gh-pages'
-          persist-credentials: false
-      - name: Download build
-        uses: actions/download-artifact@v4.1.7
-        with:
-          path: .
-          pattern: test_picture-*
-          merge-multiple: true
-      - name: Create commits
-        run: |
-          git config user.name 'rom1504bot'
-          git config user.email 'rom1504bot@users.noreply.github.com'
-          git add --all
-          git commit --amend -m "Update gh-pages"
-      - name: Deploy 🚀
-        uses: ad-m/github-push-action@master
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          branch: gh-pages
-          force: true
-
-  # Stable branch-protection check; every required matrix job must pass.
-  ci:
-    name: ci
-    if: ${{ always() }}
-    needs: ["Lint", "build"]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: Require all mandatory jobs to succeed
-        env:
-          NEEDS_JSON: ${{ toJSON(needs) }}
-          EXPECTED_JOBS: '["Lint", "build"]'
-          MATRIX_OUTPUTS: '[]'
-        shell: python
-        run: |
-          import json, os, sys
-          needs = json.loads(os.environ["NEEDS_JSON"])
-          expected = json.loads(os.environ["EXPECTED_JOBS"])
-          if not expected or set(needs) != set(expected):
-              sys.exit("Missing or unexpected required jobs")
-          failed = {name: job.get("result") for name, job in needs.items()
-                    if job.get("result") != "success"}
-          if failed:
-              sys.exit("Required jobs did not succeed: " + json.dumps(failed))
-          for job, output, field in json.loads(os.environ["MATRIX_OUTPUTS"]):
-              matrix = json.loads(needs[job]["outputs"][output])
-              entries = matrix[field] if field else matrix
-              if not isinstance(entries, list) or not entries:
-                  sys.exit("Empty or invalid required matrix: " + job)
-          print("All required jobs succeeded")
-
+          tar -tzf prismarine-viewer.tgz | grep -Fqx 'package/public/worker.js'
+          tar -tzf prismarine-viewer.tgz | grep -Fqx 'package/public/index.js'
           ls -lh prismarine-viewer.tgz
-      - name: Publish installable npm package as a release asset
+      - name: Publish package as a GitHub Release asset
         uses: softprops/action-gh-release@v2
         with:
           tag_name: viewer-assets
@@ -240,39 +98,38 @@ jobs:
           files: prismarine-viewer.tgz
 
   DeployPages:
-    runs-on: ubuntu-latest
     needs: build
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout 🛎️
-        uses: actions/checkout@v2.3.1 # If you're using actions/checkout@v2 you must set persist-credentials to false in most cases for the deployment to work correctly.
+      - name: Checkout gh-pages
+        uses: actions/checkout@v4
         with:
-          ref: 'gh-pages'
+          ref: gh-pages
           persist-credentials: false
-      - name: Download build
-        uses: actions/download-artifact@v4.1.7
+      - name: Download browser test screenshots
+        uses: actions/download-artifact@v4
         with:
           path: .
           pattern: test_picture-*
           merge-multiple: true
-      - name: Create commits
+      - name: Commit screenshots
         run: |
           git config user.name 'rom1504bot'
           git config user.email 'rom1504bot@users.noreply.github.com'
           git add --all
           git commit --amend -m "Update gh-pages"
-      - name: Deploy 🚀
+      - name: Deploy screenshots
         uses: ad-m/github-push-action@master
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           branch: gh-pages
           force: true
 
-  # Stable branch-protection check; every required matrix job must pass.
   ci:
     name: ci
     if: ${{ always() }}
-    needs: ["Lint", "build"]
+    needs: [Lint, build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -293,9 +150,4 @@ jobs:
                     if job.get("result") != "success"}
           if failed:
               sys.exit("Required jobs did not succeed: " + json.dumps(failed))
-          for job, output, field in json.loads(os.environ["MATRIX_OUTPUTS"]):
-              matrix = json.loads(needs[job]["outputs"][output])
-              entries = matrix[field] if field else matrix
-              if not isinstance(entries, list) or not entries:
-                  sys.exit("Empty or invalid required matrix: " + job)
           print("All required jobs succeeded")
