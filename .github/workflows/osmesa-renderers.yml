@@ -219,8 +219,14 @@ jobs:
           set -euxo pipefail
           npm install --omit=dev --ignore-scripts --no-audit --no-fund
           npm install --no-save --omit=dev --ignore-scripts --no-audit --no-fund \
-            @onirenaud/node-webgl@0.2.0 prismarine-schematic@^1.2.0
+            @onirenaud/node-webgl@0.2.0
           npm rebuild @onirenaud/node-webgl --foreground-scripts
+          # prismarine-schematic is a devDependency in this repository. Install it
+          # into an isolated prefix so --omit=dev cannot prune or hide it.
+          npm install --prefix "$RUNNER_TEMP/schematic-deps" --no-save \
+            --ignore-scripts --no-audit --no-fund prismarine-schematic@^1.2.0
+          echo "NODE_PATH=$RUNNER_TEMP/schematic-deps/node_modules" >> "$GITHUB_ENV"
+          node -e "console.log('SCHEMATIC_RESOLVED=' + require.resolve('prismarine-schematic'))"
           node --version
           npm --version
 
