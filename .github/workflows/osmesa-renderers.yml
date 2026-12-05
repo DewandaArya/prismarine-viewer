@@ -227,6 +227,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
+          mkdir -p webgl-smoke
           cat > webgl-smoke/render.mjs <<'EOF'
           import { createCanvas, getDisplayInfo, installDOM } from '@onirenaud/node-webgl';
           import * as THREE from 'three';
@@ -247,14 +248,21 @@ jobs:
             new THREE.BoxGeometry(1, 1, 1),
             new THREE.MeshNormalMaterial()
           );
+          cube.rotation.set(0.55, 0.72, 0.15);
           scene.add(cube);
           renderer.render(scene, camera);
+          const pixels = canvas.getImageData().data;
+          const colors = new Set();
+          for (let i = 0; i < pixels.length; i += 4) {
+            colors.add(pixels[i] + ',' + pixels[i + 1] + ',' + pixels[i + 2]);
+          }
+          if (colors.size < 4) throw new Error('Cube image is unexpectedly flat: only ' + colors.size + ' colors');
 
           const output = canvas.toBuffer('image/png');
           if (output.length < 100 || output.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
             throw new Error('Three.js did not produce a valid PNG');
           }
-          writeFileSync('threejs-cpu-smoke.png', output);
+          writeFileSync('webgl-smoke/threejs-cpu-smoke.png', output);
           console.log('THREEJS_RENDER_OK');
           console.log('PNG_BYTES=' + output.length);
           console.log('GRAPHICS_INFO=' + JSON.stringify(getDisplayInfo()));
