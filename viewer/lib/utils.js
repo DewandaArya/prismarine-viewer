@@ -41,7 +41,8 @@ function loadTexture (texture, cb) {
     cb(textureCache[texture])
   } else {
     // bundled textures are files under public/; player skins are http(s) URLs
-    const src = /^https?:\\/\\//.test(texture) ? texture : path.resolve(__dirname, '../../public/' + texture)
+    const isRemote = texture.startsWith('http://') || texture.startsWith('https://')
+    const src = isRemote ? texture : path.resolve(__dirname, '../../public/' + texture)
     loadTextureImage(src).then(imageTexture => {
       textureCache[texture] = imageTexture
       cb(imageTexture)
