@@ -251,9 +251,15 @@ jobs:
           set -euxo pipefail
           mkdir -p webgl-smoke
           cat > webgl-smoke/render.mjs <<'EOF'
-          import { createCanvas, getDisplayInfo, installDOM } from '@onirenaud/node-webgl';
-          import * as THREE from 'three';
+          import { createRequire } from 'node:module';
           import { writeFileSync } from 'node:fs';
+
+          // ESM package imports do not honor NODE_PATH. Resolve the package
+          // through CommonJS (which does), then import its absolute entry path.
+          const require = createRequire(import.meta.url);
+          const webgl = await import(require.resolve('@onirenaud/node-webgl'));
+          const { createCanvas, getDisplayInfo, installDOM } = webgl;
+          const THREE = require('three');
 
           installDOM();
           const width = 256;
