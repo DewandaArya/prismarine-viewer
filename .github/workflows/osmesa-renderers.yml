@@ -201,6 +201,9 @@ jobs:
     container: debian:trixie
     timeout-minutes: 30
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
       - name: Install Node.js and software graphics runtime
         shell: bash
         run: |
@@ -209,23 +212,22 @@ jobs:
             ca-certificates nodejs npm python3 make g++ pkg-config \
             libegl1 libgles2 libgl1-mesa-dri libglx-mesa0 libgl1
 
-      - name: Install node-webgl and the viewer's Three.js version
+      - name: Install production dependencies and node-webgl
         shell: bash
         run: |
           set -euxo pipefail
+          npm install --omit=dev --ignore-scripts --no-audit --no-fund
+          npm install --no-save --omit=dev --ignore-scripts --no-audit --no-fund \
+            @onirenaud/node-webgl@0.2.0 prismarine-schematic@^1.2.0
+          npm rebuild @onirenaud/node-webgl --foreground-scripts
           node --version
           npm --version
-          mkdir webgl-smoke
-          cd webgl-smoke
-          npm init -y
-          npm install --no-audit --no-fund @onirenaud/node-webgl three@0.128.0
 
       - name: Render a Three.js scene with CPU-only Mesa
         shell: bash
         run: |
           set -euxo pipefail
-          cd webgl-smoke
-          cat > render.mjs <<'EOF'
+          cat > webgl-smoke/render.mjs <<'EOF'
           import { createCanvas, getDisplayInfo, installDOM } from '@onirenaud/node-webgl';
           import * as THREE from 'three';
           import { writeFileSync } from 'node:fs';
@@ -262,7 +264,25 @@ jobs:
           export LIBGL_ALWAYS_SOFTWARE=1
           export GALLIUM_DRIVER=llvmpipe
           export NODE_WEBGL_API=gl
-          node render.mjs
+          node webgl-smoke/render.mjs
+
+
+      - name: Render the real Prismarine Viewer schematic
+        shell: bash
+        run: |
+          set -euxo pipefail
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export GALLIUM_DRIVER=llvmpipe
+          node examples/exporter/screenshot.js
+          test -s examples/exporter/screenshots/test.png
+
+      - name: Upload Prismarine Viewer screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: prismarine-viewer-minecraft-world-png
+          path: examples/exporter/screenshots/test.png
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload rendered proof
         uses: actions/upload-artifact@v4
