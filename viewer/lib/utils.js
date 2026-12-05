@@ -10,6 +10,27 @@ const THREE = require('three')
 const path = require('path')
 
 const textureCache = {}
+
+// node-webgl's EGL context cannot upload node-canvas Image objects through
+// texImage2D's DOM-source overload. Convert the decoded image to RGBA bytes
+// and use Three.js DataTexture, which uploads through the typed-array path.
+async function loadTextureImage (src) {
+  const image = await loadImage(src)
+  const canvas = createCanvas(image.width, image.height)
+  const context = canvas.getContext('2d')
+  context.drawImage(image, 0, 0, image.width, image.height)
+  const pixels = context.getImageData(0, 0, image.width, image.height).data
+  const texture = new THREE.DataTexture(
+    new Uint8Array(pixels),
+    image.width,
+    image.height,
+    THREE.RGBAFormat,
+    THREE.UnsignedByteType
+  )
+  texture.needsUpdate = true
+  return texture
+}
+
 // todo not ideal, export different functions for browser and node
 function loadTexture (texture, cb) {
   if (process.platform === 'browser') {
@@ -20,11 +41,13 @@ function loadTexture (texture, cb) {
     cb(textureCache[texture])
   } else {
     // bundled textures are files under public/; player skins are http(s) URLs
-    const src = /^https?:\/\//.test(texture) ? texture : path.resolve(__dirname, '../../public/' + texture)
-    loadImage(src).then(image => {
-      textureCache[texture] = new THREE.CanvasTexture(image)
-      cb(textureCache[texture])
-    }).catch(() => {})
+    const src = /^https?:\\/\\//.test(texture) ? texture : path.resolve(__dirname, '../../public/' + texture)
+    loadTextureImage(src).then(imageTexture => {
+      textureCache[texture] = imageTexture
+      cb(imageTexture)
+    }).catch(error => {
+      console.error('[prismarine-viewer] Failed to load texture ' + texture, error)
+    })
   }
 }
 
@@ -43,6 +66,8 @@ function loadPixels (texture, cb) {
       canvas.getContext('2d').drawImage(image, 0, 0)
       pixelCache[texture] = canvas.getContext('2d').getImageData(0, 0, image.width, image.height)
       cb(pixelCache[texture])
+    }).catch(error => {
+      console.error('[prismarine-viewer] Failed to load texture pixels ' + texture, error)
     })
   }
 }
