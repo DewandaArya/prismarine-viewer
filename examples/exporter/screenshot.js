@@ -11,13 +11,12 @@ const fs = require('fs').promises
 const path = require('path')
 const Vec3 = require('vec3').Vec3
 
-const { Viewer, WorldView } = require('../..').viewer
-
 const main = async () => {
   const { createCanvas, installDOM, getDisplayInfo } = await import('@onirenaud/node-webgl')
   installDOM()
 
   global.THREE = require('three')
+  const { Viewer, WorldView } = require('../..').viewer
 
   const viewDistance = 4
   const width = 512
