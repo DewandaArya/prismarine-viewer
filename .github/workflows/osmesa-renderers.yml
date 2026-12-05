@@ -194,3 +194,80 @@ jobs:
             osmesa-${{ matrix.driver }}-x86_64.tar.gz.sha256
           if-no-files-found: error
           retention-days: 30
+
+  node-webgl-smoke:
+    name: Test Three.js through node-webgl + Mesa llvmpipe
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 30
+    steps:
+      - name: Install Node.js and software graphics runtime
+        shell: bash
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates nodejs npm python3 make g++ pkg-config \
+            libegl1 libgles2 libgl1-mesa-dri libglx-mesa0 libgl1
+
+      - name: Install node-webgl and the viewer's Three.js version
+        shell: bash
+        run: |
+          set -euxo pipefail
+          node --version
+          npm --version
+          mkdir webgl-smoke
+          cd webgl-smoke
+          npm init -y
+          npm install --no-audit --no-fund @onirenaud/node-webgl three@0.128.0
+
+      - name: Render a Three.js scene with CPU-only Mesa
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd webgl-smoke
+          cat > render.mjs <<'EOF'
+          import { createCanvas, getDisplayInfo, installDOM } from '@onirenaud/node-webgl';
+          import * as THREE from 'three';
+          import { writeFileSync } from 'node:fs';
+
+          installDOM();
+          const width = 256;
+          const height = 256;
+          const canvas = createCanvas(width, height);
+          const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+          renderer.setSize(width, height, false);
+
+          const scene = new THREE.Scene();
+          scene.background = new THREE.Color(0x182848);
+          const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 100);
+          camera.position.z = 3;
+          const cube = new THREE.Mesh(
+            new THREE.BoxGeometry(1, 1, 1),
+            new THREE.MeshNormalMaterial()
+          );
+          scene.add(cube);
+          renderer.render(scene, camera);
+
+          const output = canvas.toBuffer('image/png');
+          if (output.length < 100 || output.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+            throw new Error('Three.js did not produce a valid PNG');
+          }
+          writeFileSync('threejs-cpu-smoke.png', output);
+          console.log('THREEJS_RENDER_OK');
+          console.log('PNG_BYTES=' + output.length);
+          console.log('GRAPHICS_INFO=' + JSON.stringify(getDisplayInfo()));
+          renderer.dispose();
+          canvas.dispose();
+          EOF
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export GALLIUM_DRIVER=llvmpipe
+          export NODE_WEBGL_API=gl
+          node render.mjs
+
+      - name: Upload rendered proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: node-webgl-threejs-llvmpipe-proof
+          path: webgl-smoke/threejs-cpu-smoke.png
+          if-no-files-found: error
+          retention-days: 30
