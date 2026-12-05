@@ -225,7 +225,8 @@ jobs:
           # into an isolated prefix so --omit=dev cannot prune or hide it.
           npm install --prefix "$RUNNER_TEMP/schematic-deps" --no-save \
             --ignore-scripts --no-audit --no-fund prismarine-schematic@^1.2.0
-          echo "NODE_PATH=$RUNNER_TEMP/schematic-deps/node_modules" >> "$GITHUB_ENV"
+          export NODE_PATH="$RUNNER_TEMP/schematic-deps/node_modules${NODE_PATH:+:$NODE_PATH}"
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
           node -e "console.log('SCHEMATIC_RESOLVED=' + require.resolve('prismarine-schematic'))"
           node --version
           npm --version
