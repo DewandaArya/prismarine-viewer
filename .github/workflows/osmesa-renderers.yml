@@ -9,6 +9,7 @@ on:
       - .github/workflows/osmesa-renderers.yml
       - examples/exporter/screenshot.js
       - viewer/lib/worldrenderer.js
+      - viewer/lib/utils.js
 
 permissions:
   contents: read
@@ -236,6 +237,7 @@ jobs:
             prismarine-chunk@^1.22.0 prismarine-world@^3.3.1 \
             socket.io@^4.0.0 socket.io-client@^4.0.0 \
             three@0.128.0 three.meshline@^1.3.0 vec3@^0.1.7 \
+            minecraft-assets@^1.19.0 fs-extra@^11.0.0 \
             @onirenaud/node-webgl@0.2.0 canvas@^3.1.0 prismarine-schematic@^1.2.0
           # Run only the native modules' install/build steps, without invoking
           # the repository's prepare script.
@@ -245,6 +247,15 @@ jobs:
           node -e "for (const p of ['canvas','prismarine-schematic','@onirenaud/node-webgl','three','prismarine-world','prismarine-chunk']) console.log(p + '=' + require.resolve(p))"
           node --version
           npm --version
+
+      - name: Generate Prismarine Viewer runtime assets
+        shell: bash
+        run: |
+          set -euxo pipefail
+          node viewer/prerender.js
+          test -s public/worldBounds.json
+          test -s public/textures/1.16.4.png
+          test -s public/blocksStates/1.16.4.json
 
       - name: Render a Three.js scene with CPU-only Mesa
         shell: bash
