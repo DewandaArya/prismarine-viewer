@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/osmesa-renderers.yml
       - examples/exporter/screenshot.js
+      - viewer/lib/worldrenderer.js
 
 permissions:
   contents: read
