@@ -203,7 +203,7 @@ jobs:
     name: Test Three.js through node-webgl + Mesa llvmpipe
     runs-on: ubuntu-latest
     container: debian:trixie
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -222,6 +222,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Cache npm package downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-cache-node22-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: |
+            npm-cache-node22-${{ runner.os }}-
 
       - name: Install runtime dependencies into project-local prefix
         shell: bash
