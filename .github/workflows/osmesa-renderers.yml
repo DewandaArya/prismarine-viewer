@@ -16,6 +16,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch'
     name: Build ${{ matrix.driver }} OSMesa
     runs-on: ubuntu-latest
     container: debian:trixie
