@@ -5,8 +5,7 @@ function safeRequire (path) {
     return {}
   }
 }
-const { loadImage } = safeRequire('node-canvas-webgl/lib')
-const { createCanvas } = safeRequire('canvas')
+const { loadImage, createCanvas } = safeRequire('canvas')
 const THREE = require('three')
 const path = require('path')
 
