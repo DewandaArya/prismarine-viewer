@@ -44,8 +44,13 @@ class WorldRenderer {
     for (let i = 0; i < numWorkers; i++) {
       // Node environement needs an absolute path, but browser needs the url of the file
       let src = __dirname
-      if (typeof window !== 'undefined') src = 'worker.js'
-      else src += '/worker.js'
+      // installDOM() creates a window global in Node too. Detect the actual
+      // Node runtime instead of using window to choose the Worker URL.
+      if (typeof process !== 'undefined' && process.versions?.node) {
+        src = require('path').resolve(__dirname, 'worker.js')
+      } else {
+        src = 'worker.js'
+      }
 
       const worker = new Worker(src)
       worker.onmessage = ({ data }) => {
