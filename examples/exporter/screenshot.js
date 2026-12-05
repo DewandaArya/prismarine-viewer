@@ -71,6 +71,9 @@ const main = async () => {
     console.log('PNG_PATH=' + outputPath)
     console.log('GRAPHICS_INFO=' + JSON.stringify(getDisplayInfo()))
   } finally {
+    // Worker threads keep Node alive after the PNG has been written.
+    // Stop them explicitly so CI can finish and upload the screenshot.
+    await Promise.all(viewer.world.workers.map(worker => worker.terminate()))
     renderer.dispose()
     canvas.dispose()
   }
