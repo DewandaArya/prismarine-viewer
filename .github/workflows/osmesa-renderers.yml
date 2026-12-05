@@ -210,10 +210,17 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates git nodejs npm python3 make g++ pkg-config \
-            libegl1 libgles2 libgl1-mesa-dri libglx-mesa0 libgl1
+            ca-certificates git curl python3 make g++ pkg-config \
+            libegl1 libgles2 libgl1-mesa-dri libglx-mesa0 libgl1 \
+            libcairo2 libglib2.0-0 libpango-1.0-0 libpangocairo-1.0-0 \
+            libjpeg62-turbo libgif7 librsvg2-2
 
-      - name: Install production dependencies and node-webgl
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install production dependencies and native screenshot dependencies
         shell: bash
         run: |
           set -euxo pipefail
@@ -221,13 +228,14 @@ jobs:
           npm install --no-save --omit=dev --ignore-scripts --no-audit --no-fund \
             @onirenaud/node-webgl@0.2.0
           npm rebuild @onirenaud/node-webgl --foreground-scripts
-          # prismarine-schematic is a devDependency in this repository. Install it
-          # into an isolated prefix so --omit=dev cannot prune or hide it.
-          npm install --prefix "$RUNNER_TEMP/schematic-deps" --no-save \
-            --ignore-scripts --no-audit --no-fund prismarine-schematic@^1.2.0
-          export NODE_PATH="$RUNNER_TEMP/schematic-deps/node_modules${NODE_PATH:+:$NODE_PATH}"
+          # These are devDependencies in the repository, but the screenshot example
+          # imports them at runtime. Install them together in an isolated prefix.
+          # Keep install scripts enabled so canvas can fetch its matching prebuilt binary.
+          npm install --prefix "$RUNNER_TEMP/screenshot-deps" --no-save \
+            --no-audit --no-fund canvas@^3.1.0 prismarine-schematic@^1.2.0
+          export NODE_PATH="$RUNNER_TEMP/screenshot-deps/node_modules${NODE_PATH:+:$NODE_PATH}"
           echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
-          node -e "console.log('SCHEMATIC_RESOLVED=' + require.resolve('prismarine-schematic'))"
+          node -e "console.log('CANVAS_RESOLVED=' + require.resolve('canvas')); console.log('SCHEMATIC_RESOLVED=' + require.resolve('prismarine-schematic'))"
           node --version
           npm --version
 
