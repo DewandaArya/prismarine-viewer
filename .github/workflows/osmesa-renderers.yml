@@ -210,7 +210,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates nodejs npm python3 make g++ pkg-config \
+            ca-certificates git nodejs npm python3 make g++ pkg-config \
             libegl1 libgles2 libgl1-mesa-dri libglx-mesa0 libgl1
 
       - name: Install production dependencies and node-webgl
