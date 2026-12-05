@@ -220,22 +220,28 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install production dependencies and native screenshot dependencies
+      - name: Install runtime dependencies into project-local prefix
         shell: bash
         run: |
           set -euxo pipefail
-          npm install --omit=dev --ignore-scripts --no-audit --no-fund
-          npm install --no-save --omit=dev --ignore-scripts --no-audit --no-fund \
-            @onirenaud/node-webgl@0.2.0
-          npm rebuild @onirenaud/node-webgl --foreground-scripts
-          # These are devDependencies in the repository, but the screenshot example
-          # imports them at runtime. Install them together in an isolated prefix.
-          # Keep install scripts enabled so canvas can fetch its matching prebuilt binary.
-          npm install --prefix "$RUNNER_TEMP/screenshot-deps" --no-save \
-            --no-audit --no-fund canvas@^3.1.0 prismarine-schematic@^1.2.0
-          export NODE_PATH="$RUNNER_TEMP/screenshot-deps/node_modules${NODE_PATH:+:$NODE_PATH}"
+          DEPS="$RUNNER_TEMP/screenshot-deps"
+          mkdir -p "$DEPS"
+          # Do not run npm install in the repository root: package.json has a
+          # file:./ self-reference whose prepare lifecycle runs viewer/prerender.js
+          # before the isolated canvas dependency exists.
+          npm install --prefix "$DEPS" --no-save --ignore-scripts --no-audit --no-fund \
+            @tweenjs/tween.js@^23.1.1 compression@^1.7.4 express@^4.17.1 \
+            minecraft-data@^3.0.0 prismarine-block@^1.7.3 \
+            prismarine-chunk@^1.22.0 prismarine-world@^3.3.1 \
+            socket.io@^4.0.0 socket.io-client@^4.0.0 \
+            three@0.128.0 three.meshline@^1.3.0 vec3@^0.1.7 \
+            @onirenaud/node-webgl@0.2.0 canvas@^3.1.0 prismarine-schematic@^1.2.0
+          # Run only the native modules' install/build steps, without invoking
+          # the repository's prepare script.
+          npm rebuild --prefix "$DEPS" @onirenaud/node-webgl canvas --foreground-scripts
+          export NODE_PATH="$DEPS/node_modules${NODE_PATH:+:$NODE_PATH}"
           echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
-          node -e "console.log('CANVAS_RESOLVED=' + require.resolve('canvas')); console.log('SCHEMATIC_RESOLVED=' + require.resolve('prismarine-schematic'))"
+          node -e "for (const p of ['canvas','prismarine-schematic','@onirenaud/node-webgl','three','prismarine-world','prismarine-chunk']) console.log(p + '=' + require.resolve(p))"
           node --version
           npm --version
 
