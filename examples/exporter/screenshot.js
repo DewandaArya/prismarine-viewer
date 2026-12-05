@@ -12,7 +12,12 @@ const path = require('path')
 const Vec3 = require('vec3').Vec3
 
 const main = async () => {
-  const { createCanvas, installDOM, getDisplayInfo } = await import('@onirenaud/node-webgl')
+  // ESM package resolution ignores NODE_PATH. Resolve via CommonJS first,
+  // then dynamically import the absolute entry path from the isolated deps prefix.
+  const { createRequire } = require('node:module')
+  const localRequire = createRequire(__filename)
+  const webgl = await import(localRequire.resolve('@onirenaud/node-webgl'))
+  const { createCanvas, installDOM, getDisplayInfo } = webgl
   installDOM()
 
   global.THREE = require('three')
